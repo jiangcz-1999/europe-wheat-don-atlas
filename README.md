@@ -1,9 +1,16 @@
 # European Wheat DON Climate Atlas
 
-Interactive temperature and rainfall explorer: https://jiangcz-1999.github.io/europe-wheat-don-atlas/
+[Open the interactive website](https://jiangcz-1999.github.io/europe-wheat-don-atlas/)
 
-This repository contains only the static website and the calculated display resources it needs. It does not contain original observation records, Source Data tables, fitted model files, or the research analysis and figure-generation code.
+Select a climate pathway, then use both sliders to adjust temperature and rainfall
+within that selected SSP. Zero adjustments reproduce the published SSP projection.
+Switching pathways keeps the same additional adjustments for comparison.
 
-The map and country results are calculated with the retained study model. The independent temperature/rainfall sensitivity experiments are distinct from the four published spatial SSP projections.
+This repository contains only browser-runtime files and the calculated display
+resources needed for interaction. It does not include original observations,
+Source Data tables, fitted model files or full research analysis code. The website
+offers no numerical-data download. Browser resources and displayed results are
+accessible to visitors.
 
-Runtime JavaScript and the values needed to display the website are accessible to site visitors. No numerical-data download is offered.
+The model and original study data are unchanged. Slider adjustments are exploratory
+sensitivity experiments around an SSP, rather than additional climate-model runs.

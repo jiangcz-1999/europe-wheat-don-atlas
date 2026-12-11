@@ -7,7 +7,7 @@
  const supportNames={main_direct_supported:'In-country data support',si_external_analogue_supported:'External climate analogue',limited_support_extrapolation:'Limited-support extrapolation'};
  const params=new URLSearchParams(location.search);
  const nearest=(a,v)=>a.reduce((best,x,i)=>Math.abs(x-v)<Math.abs(a[best]-v)?i:best,0);
- const state={mode:params.get('mode')==='published'?'published':'sensitivity',ti:nearest(Q.temperature,params.has('temperature')?Number(params.get('temperature')):2),pi:nearest(Q.precipitation,params.has('rainfall')?Number(params.get('rainfall')):-10),scenario:L.scenarioKeys.includes(params.get('scenario'))?params.get('scenario'):'ssp585',metric:L.componentKeys.includes(params.get('metric'))?params.get('metric'):'combined',country:D.countries.some(c=>c.name===params.get('country'))?params.get('country'):'Romania',showCells:params.get('cells')==='1',highlight:true};
+ const state={mode:'ssp-adjusted',ti:nearest(Q.temperature,params.has('deltaT')?Number(params.get('deltaT')):0),pi:nearest(Q.precipitation,params.has('deltaP')?Number(params.get('deltaP')):0),scenario:L.scenarioKeys.includes(params.get('scenario'))?params.get('scenario'):'ssp585',metric:L.componentKeys.includes(params.get('metric'))?params.get('metric'):'combined',country:D.countries.some(c=>c.name===params.get('country'))?params.get('country'):'Romania',showCells:params.get('cells')==='1',highlight:true};
  const svg=(tag,attrs,parent=$('map'))=>{const el=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));parent.append(el);return el;};
  const signed=(v,n=2)=>Math.abs(v)<.5*Math.pow(10,-n)?(0).toFixed(n):(v>0?'+':'−')+Math.abs(v).toFixed(n);
  const escape=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
@@ -25,28 +25,26 @@
  for(const c of D.countries){const opt=document.createElement('option');opt.value=c.name;opt.textContent=c.name;$('countrySelect').append(opt);}
  const bins=['<−3','−3 to −2','−2 to −1','−1 to −0.25','−0.25 to 0.25','0.25 to 1','1 to 2','2 to 3','≥3'];
  for(let i=0;i<L.palette.length;i++){const div=document.createElement('div');div.className='legend-bin';const swatch=document.createElement('i');swatch.style.background=L.palette[i];const label=document.createElement('span');label.textContent=bins[i];div.append(swatch,label);$('legendBins').append(div);}
- for(const b of document.querySelectorAll('[data-scenario]'))b.addEventListener('click',()=>{state.scenario=b.dataset.scenario;state.mode='published';render();});
- for(const b of document.querySelectorAll('[data-mode]'))b.addEventListener('click',()=>{state.mode=b.dataset.mode;render();});
+ for(const b of document.querySelectorAll('[data-scenario]'))b.addEventListener('click',()=>{state.scenario=b.dataset.scenario;render();});
  $('temperature').max=Q.temperature.length-1;$('rainfall').max=Q.precipitation.length-1;
  $('tempMin').textContent=Q.temperature[0]+'°C';$('tempMax').textContent='+'+Q.temperature.at(-1)+'°C';$('rainMin').textContent=Q.precipitation[0]+'%';$('rainMax').textContent='+'+Q.precipitation.at(-1)+'%';
- let frame=null;function sliderChanged(){state.ti=+$('temperature').value;state.pi=+$('rainfall').value;state.mode='sensitivity';if(frame===null)frame=requestAnimationFrame(()=>{frame=null;render();});}
+ let frame=null;function sliderChanged(){state.ti=+$('temperature').value;state.pi=+$('rainfall').value;if(frame===null)frame=requestAnimationFrame(()=>{frame=null;render();});}
  $('temperature').addEventListener('input',sliderChanged);$('rainfall').addEventListener('input',sliderChanged);
  $('baseline').addEventListener('click',()=>{state.ti=Q.zeroT;state.pi=Q.zeroP;render();});
  $('metric').addEventListener('change',e=>{state.metric=e.target.value;render();});$('countrySelect').addEventListener('change',e=>select(e.target.value));
  $('showCells').addEventListener('change',e=>{state.showCells=e.target.checked;render();});
  $('clearCountry').addEventListener('click',()=>{state.highlight=false;updateHighlights();});
- $('reset').addEventListener('click',()=>{Object.assign(state,{mode:'sensitivity',ti:nearest(Q.temperature,2),pi:nearest(Q.precipitation,-10),scenario:'ssp585',metric:'combined',country:'Romania',showCells:false,highlight:true});render();});
- function updateUrl(){try{const p=new URLSearchParams({mode:state.mode,scenario:state.scenario,metric:state.metric,country:state.country});if(state.mode==='sensitivity'){p.set('temperature',Q.temperature[state.ti]);p.set('rainfall',Q.precipitation[state.pi]);}if(state.showCells)p.set('cells','1');history.replaceState(null,'','?'+p);}catch(_){}}
+ $('reset').addEventListener('click',()=>{state.ti=Q.zeroT;state.pi=Q.zeroP;render();});
+ function updateUrl(){try{const p=new URLSearchParams({scenario:state.scenario,deltaT:Q.temperature[state.ti],deltaP:Q.precipitation[state.pi],metric:state.metric,country:state.country});if(state.showCells)p.set('cells','1');history.replaceState(null,'','?'+p);}catch(_){}}
  function select(name){state.country=name;state.highlight=true;details();updateHighlights();updateUrl();}
  function updateHighlights(){for(const [country,p] of hits){const on=country===state.country&&state.highlight;p.classList.toggle('selected',on);p.setAttribute('aria-pressed',String(on));}document.querySelectorAll('#comparisonTable tbody tr').forEach(tr=>tr.classList.toggle('selected',tr.dataset.country===state.country));}
  function render(){
-  experiment=state.mode==='sensitivity'?E.evaluate(publishedData,state.scenario,state.ti,state.pi):null;D=experiment?experiment.data:publishedData;
-  const sc=D.scenarios[state.scenario],s=L.summary(D,state.scenario,state.metric);surface.setAttribute('href',experiment?E.draw(experiment,state.metric):layers[`${state.scenario}_${state.metric}`]);
-  $('sliderControls').hidden=!experiment;$('scenarioLabel').hidden=Boolean(experiment);document.querySelector('.scenario').hidden=Boolean(experiment);
-  for(const b of document.querySelectorAll('[data-mode]')){const on=b.dataset.mode===state.mode;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));}
+  experiment=E.evaluate(publishedData,state.scenario,state.ti,state.pi);D=experiment.data;
+  const sc=D.scenarios[state.scenario],s=L.summary(D,state.scenario,state.metric);surface.setAttribute('href',experiment.adjusted?E.draw(experiment,state.metric):layers[`${state.scenario}_${state.metric}`]);
+  
   $('temperature').value=state.ti;$('rainfall').value=state.pi;$('tempValue').textContent=signed(Q.temperature[state.ti]);$('rainValue').textContent=signed(Q.precipitation[state.pi],0);
-  $('temperature').setAttribute('aria-valuetext',Q.temperature[state.ti]+' degrees Celsius');$('rainfall').setAttribute('aria-valuetext',Q.precipitation[state.pi]+' percent precipitation change');
-  $('comparisonTitle').textContent=experiment?'Country responses under the adjusted climate':'The same country, four climate futures';document.querySelector('.comparison-card .detail-heading p').textContent=experiment?'The selected temperature and rainfall changes, applied to all model grid locations.':'Combined response changes relative to the corresponding current prediction.';document.querySelector('.comparison-card .eyebrow').textContent=experiment?'COMPARE THE COUNTRIES':'COMPARE THE PATHWAYS';
+  $('temperature').setAttribute('aria-valuetext',Q.temperature[state.ti]+' degrees Celsius beyond the selected SSP');$('rainfall').setAttribute('aria-valuetext',Q.precipitation[state.pi]+' percent additional SSP precipitation change');
+  $('comparisonTitle').textContent='Country responses under '+publishedData.scenarios[state.scenario].label;document.querySelector('.comparison-card .detail-heading p').textContent='Original and adjusted SSP predictions, alongside the current reference.';document.querySelector('.comparison-card .eyebrow').textContent='COMPARE THE COUNTRIES';
   $('metric').value=state.metric;$('countrySelect').value=state.country;$('showCells').checked=state.showCells;pointGroup.setAttribute('visibility',state.showCells?'visible':'hidden');
   for(const b of document.querySelectorAll('[data-scenario]')){const on=b.dataset.scenario===state.scenario;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));}
   $('mapTitle').textContent=labels[state.metric];$('mapSubtitle').textContent=`${sc.label} · Relative to current prediction`;
@@ -72,8 +70,8 @@
  function details(){
   const c=D.countries.find(c=>c.name===state.country),v=c.scenarios[state.scenario];$('countrySelect').value=c.name;
   $('countryName').textContent=c.name;$('countryContext').textContent=`${(c.areaHa/1e6).toFixed(2)} Mha wheat harvested area · ${c.cells} model grid ${c.cells===1?'cell':'cells'}`;
-  $('supportStatus').textContent=experiment?`Joint climate support: ${v.coverage.toFixed(0)}%`:supportNames[v.support]||v.support;$('countryCurrent').textContent=c.current.toFixed(2)+'%';$('countryFuture').textContent=v.future.toFixed(2)+'%';$('countryChange').textContent=signed(v.combined)+' pp';$('futureScenario').textContent=experiment?'Adjusted climate':D.scenarios[state.scenario].label;
-  $('futureLabel').textContent=experiment?'Adjusted prediction':'Future prediction';$('changeDefinition').textContent=experiment?'Adjusted minus current · pp':'Future minus current · pp';
+  $('supportStatus').textContent=experiment?`Joint climate support: ${v.coverage.toFixed(0)}%`:supportNames[v.support]||v.support;$('countryCurrent').textContent=c.current.toFixed(2)+'%';$('countryFuture').textContent=v.future.toFixed(2)+'%';$('countryChange').textContent=signed(v.combined)+' pp';$('futureScenario').textContent=publishedData.scenarios[state.scenario].label;
+  $('futureLabel').textContent=experiment.adjusted?'Adjusted SSP prediction':'SSP prediction';$('changeDefinition').textContent='SSP minus current · pp';
   const rows=$('contributionRows');rows.replaceChildren();const limit=Math.max(.1,...L.componentKeys.map(k=>Math.abs(v[k])))*1.1;
   for(const comp of L.componentKeys){const row=document.createElement('div');row.className='component-row';const name=document.createElement('span');name.textContent=comp==='combined'?'Combined':comp[0].toUpperCase()+comp.slice(1);const track=document.createElement('div');track.className='component-track';const fill=document.createElement('span');fill.className='component-fill';fill.style.background=colours[comp];fill.style.left=(50+Math.min(0,v[comp])/limit*50)+'%';fill.style.width=Math.abs(v[comp])/limit*50+'%';track.append(fill);const num=document.createElement('span');num.className='component-number';num.textContent=signed(v[comp]);row.append(name,track,num);rows.append(row);}
   const strongest=['temperature','precipitation','interaction'].sort((a,b)=>Math.abs(v[b])-Math.abs(v[a]))[0];
@@ -81,11 +79,11 @@
  }
  function table(){
   const tbody=document.querySelector('#comparisonTable tbody');tbody.replaceChildren();const headings=document.querySelectorAll('#comparisonTable thead th');
-  const titles=experiment?['Country','Current (%)','Adjusted (%)','Change (pp)','Joint support (%)']:['Country','SSP1–2.6','SSP2–4.5','SSP3–7.0','SSP5–8.5'];headings.forEach((h,i)=>h.textContent=titles[i]);
+  const titles=['Country','Current (%)','SSP reference (%)','Adjusted SSP (%)','Change vs current (pp)'];headings.forEach((h,i)=>h.textContent=titles[i]);
   document.querySelector('.table-note').textContent=experiment?'Country responses use the original grid weights. European summaries use national wheat harvested area. Select a country for details.':'Values are percentage-point changes. Select a row to inspect a country. Countries are ordered by change under the selected pathway.';
   for(const c of [...D.countries].sort((a,b)=>b.scenarios[state.scenario].combined-a.scenarios[state.scenario].combined)){
    const row=document.createElement('tr');row.dataset.country=c.name;const name=document.createElement('td');const btn=document.createElement('button');btn.type='button';btn.className='country-row-button';btn.textContent=c.name;btn.addEventListener('click',()=>select(c.name));name.append(btn);row.append(name);
-   if(experiment){const v=c.scenarios[state.scenario];for(const [i,value] of [c.current,v.future,v.combined,v.coverage].entries()){const cell=document.createElement('td');cell.textContent=i===2?signed(value):value.toFixed(2);if(i===2)cell.className=value>1e-10?'value-positive':value< -1e-10?'value-negative':'';row.append(cell);}}
+   if(experiment){const v=c.scenarios[state.scenario];for(const [i,value] of [c.current,v.scenarioBaseline,v.future,v.combined].entries()){const cell=document.createElement('td');cell.textContent=i===3?signed(value):value.toFixed(2);if(i===3)cell.className=value>1e-10?'value-positive':value< -1e-10?'value-negative':'';row.append(cell);}}
    else for(const sc of L.scenarioKeys){const value=c.scenarios[sc].combined,cell=document.createElement('td');cell.textContent=signed(value);cell.className=(value>1e-10?'value-positive':value< -1e-10?'value-negative':'')+(sc===state.scenario?' selected-scenario':'');row.append(cell);}row.addEventListener('click',()=>select(c.name));tbody.append(row);
   }
  }
@@ -97,7 +95,7 @@
   const body=new XMLSerializer().serializeToString(map).replace(/^<svg[^>]*>/,'').replace(/<\/svg>$/,'');
   const legend=L.palette.map((c,i)=>`<rect x="${30+i*104}" y="${G.height+91}" width="101" height="14" fill="${c}"/><text x="${80+i*104}" y="${G.height+124}" text-anchor="middle" font-size="12">${escape(bins[i])}</text>`).join('');
   const doc=`<svg xmlns="${NS}" width="${G.width}" height="${G.height+165}" viewBox="0 0 ${G.width} ${G.height+165}"><rect width="100%" height="100%" fill="white"/><text x="30" y="27" font-family="Arial,sans-serif" font-size="20">${escape(D.scenarios[state.scenario].label+' · '+labels[state.metric])}</text><g transform="translate(0,42)">${body}</g><g font-family="Arial,sans-serif" fill="#302c2c">${legend}<text x="30" y="${G.height+150}" font-size="13">Change in modelled response (pp). Eurostat GISCO 2024; SPAM2020 V2R2. EPSG:3035.</text></g></svg>`;
-  download(experiment?`European_DON_T${experiment.temperature}_P${experiment.precipitation}_${state.metric}.svg`:`European_DON_${state.scenario}_${state.metric}.svg`,doc,'image/svg+xml');
+  download(experiment?`European_DON_${state.scenario}_extraT${experiment.temperature}_extraP${experiment.precipitation}_${state.metric}.svg`:`European_DON_${state.scenario}_${state.metric}.svg`,doc,'image/svg+xml');
  });
  render();new ResizeObserver(()=>drawProfile()).observe($('mapWrap'));
  window.getDONView=()=>({mode:state.mode,temperature:experiment?.temperature??null,precipitation:experiment?.precipitation??null,scenario:state.scenario,metric:state.metric,country:state.country,summary:L.summary(D,state.scenario,state.metric),rows:L.evaluate(D,state.scenario,state.metric).map(c=>({country:c.name,value:c.value,current:c.current,future:c.future,support:c.support}))});
