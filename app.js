@@ -41,10 +41,10 @@
  function render(){
   experiment=E.evaluate(publishedData,state.scenario,state.ti,state.pi);D=experiment.data;
   const sc=D.scenarios[state.scenario],s=L.summary(D,state.scenario,state.metric);surface.setAttribute('href',experiment.adjusted?E.draw(experiment,state.metric):layers[`${state.scenario}_${state.metric}`]);
-  
+
   $('temperature').value=state.ti;$('rainfall').value=state.pi;$('tempValue').textContent=signed(Q.temperature[state.ti]);$('rainValue').textContent=signed(Q.precipitation[state.pi],0);
   $('temperature').setAttribute('aria-valuetext',Q.temperature[state.ti]+' degrees Celsius beyond the selected SSP');$('rainfall').setAttribute('aria-valuetext',Q.precipitation[state.pi]+' percent additional SSP precipitation change');
-  $('comparisonTitle').textContent='Country responses under '+publishedData.scenarios[state.scenario].label;document.querySelector('.comparison-card .detail-heading p').textContent='Original and adjusted SSP predictions, alongside the current reference.';document.querySelector('.comparison-card .eyebrow').textContent='COMPARE THE COUNTRIES';
+  $('comparisonTitle').textContent='Country responses under '+publishedData.scenarios[state.scenario].label;document.querySelector('.comparison-card .detail-heading p').textContent='Current response, the selected SSP reference and the response at the chosen slider settings.';document.querySelector('.comparison-card .eyebrow').textContent='COMPARE THE COUNTRIES';
   $('metric').value=state.metric;$('countrySelect').value=state.country;$('showCells').checked=state.showCells;pointGroup.setAttribute('visibility',state.showCells?'visible':'hidden');
   for(const b of document.querySelectorAll('[data-scenario]')){const on=b.dataset.scenario===state.scenario;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));}
   $('mapTitle').textContent=labels[state.metric];$('mapSubtitle').textContent=`${sc.label} · Relative to current prediction`;
